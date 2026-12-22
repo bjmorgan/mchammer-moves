@@ -282,7 +282,9 @@ class CustomCanonicalEnsemble(CanonicalEnsemble):  # type: ignore[misc]
         Atomic configuration; defines the initial occupation vector.
     calculator
         Energy calculator (typically a
-        :class:`ClusterExpansionCalculator`).
+        :class:`ClusterExpansionCalculator`). Each ensemble needs its own:
+        the calculator holds the current configuration, so ensembles that
+        share one get wrong energies.
     temperature
         Temperature :math:`T` in units consistent with
         ``boltzmann_constant``.
@@ -292,13 +294,18 @@ class CustomCanonicalEnsemble(CanonicalEnsemble):  # type: ignore[misc]
         selected with probability proportional to its weight.
     boltzmann_constant
         Boltzmann constant; default ``ase.units.kB``.
-    user_tag, random_seed, dc_filename, data_container,
-    data_container_write_period, ensemble_data_write_interval,
-    trajectory_write_interval
-        Forwarded to :class:`CanonicalEnsemble`.
+    user_tag, random_seed, dc_filename, data_container_write_period,
+    ensemble_data_write_interval, trajectory_write_interval
+        Forwarded to :class:`CanonicalEnsemble`. If the ``dc_filename``
+        file exists, the run resumes from it and ``random_seed`` has no
+        effect.
 
     Notes
     -----
+    Neighbour constraints set with
+    ``ensemble.configuration.set_neighbor_sites_to_avoid`` are not applied
+    to custom moves.
+
     The ``sublattice_probabilities`` argument of ``CanonicalEnsemble`` is
     not exposed. Sublattice selection is the responsibility of each
     :class:`Move` (e.g., :class:`PairSwap` takes a ``sublattice_index``).
@@ -322,7 +329,6 @@ class CustomCanonicalEnsemble(CanonicalEnsemble):  # type: ignore[misc]
         boltzmann_constant: float = kB,
         random_seed: int | None = None,
         dc_filename: str | None = None,
-        data_container: str | None = None,
         data_container_write_period: float = 600,
         ensemble_data_write_interval: int | None = None,
         trajectory_write_interval: int | None = None,
@@ -337,7 +343,6 @@ class CustomCanonicalEnsemble(CanonicalEnsemble):  # type: ignore[misc]
             boltzmann_constant=boltzmann_constant,
             random_seed=random_seed,
             dc_filename=dc_filename,
-            data_container=data_container,
             data_container_write_period=data_container_write_period,
             ensemble_data_write_interval=ensemble_data_write_interval,
             trajectory_write_interval=trajectory_write_interval,
@@ -389,7 +394,11 @@ class CustomCanonicalEnsemble(CanonicalEnsemble):  # type: ignore[misc]
         return 0
 
     def acceptance_rates(self) -> dict[str, MoveStats]:
-        """Return per-move acceptance statistics, keyed by move name."""
+        """Return per-move acceptance statistics, keyed by move name.
+
+        Counts start from zero when the ensemble is constructed, including
+        when it resumes from a file.
+        """
         return self._dispatcher.acceptance_rates()
 
     def _get_ensemble_data(self) -> dict[str, float]:
@@ -454,7 +463,9 @@ class CustomWangLandauEnsemble(WangLandauEnsemble):  # type: ignore[misc]
         Atomic configuration; defines the initial occupation vector.
     calculator
         Energy calculator (typically a
-        :class:`ClusterExpansionCalculator`).
+        :class:`ClusterExpansionCalculator`). Each ensemble needs its own:
+        the calculator holds the current configuration, so ensembles that
+        share one get wrong energies.
     energy_spacing
         Bin size of the energy grid for the microcanonical entropy.
     moves
@@ -475,9 +486,8 @@ class CustomWangLandauEnsemble(WangLandauEnsemble):  # type: ignore[misc]
     user_tag
         Human-readable tag.
     dc_filename
-        Path for the data container file.
-    data_container
-        Existing data container to resume from.
+        Path for the data container file. If the file exists, the run
+        resumes from it and ``random_seed`` has no effect.
     random_seed
         Seed for the Monte Carlo RNG.
     data_container_write_period
@@ -509,7 +519,6 @@ class CustomWangLandauEnsemble(WangLandauEnsemble):  # type: ignore[misc]
         window_search_penalty: float = 2.0,
         user_tag: str | None = None,
         dc_filename: str | None = None,
-        data_container: str | None = None,
         random_seed: int | None = None,
         data_container_write_period: float = 600,
         ensemble_data_write_interval: int | None = None,
@@ -535,7 +544,6 @@ class CustomWangLandauEnsemble(WangLandauEnsemble):  # type: ignore[misc]
             window_search_penalty=window_search_penalty,
             user_tag=user_tag,
             dc_filename=dc_filename,
-            data_container=data_container,
             random_seed=random_seed,
             data_container_write_period=data_container_write_period,
             ensemble_data_write_interval=ensemble_data_write_interval,
@@ -580,6 +588,10 @@ class CustomWangLandauEnsemble(WangLandauEnsemble):  # type: ignore[misc]
         picks a move by weight, asks it for a proposal, evaluates the
         energy change, and applies the WL acceptance condition.
 
+        If the move returns ``None``, no energy evaluation is performed
+        and the step counts as a visit to the current energy bin, as for a
+        rejected proposal.
+
         Rejection classification (window vs WL) is gated on
         ``self._reached_energy_window``, read after
         ``_acceptance_condition`` returns so it reflects any transition
@@ -592,6 +604,7 @@ class CustomWangLandauEnsemble(WangLandauEnsemble):  # type: ignore[misc]
         proposal = move.propose(self.configuration, self._next_random_number)
         if proposal is None:
             self._dispatcher.record_null(move.name)
+            self._update_entropy(self._get_bin_index(self._potential))
             return 0
         sites, species = proposal
         potential_diff = self._get_property_change(sites, species)
@@ -609,7 +622,11 @@ class CustomWangLandauEnsemble(WangLandauEnsemble):  # type: ignore[misc]
         return 0
 
     def acceptance_rates(self) -> dict[str, MoveStats]:
-        """Return per-move acceptance statistics, keyed by move name."""
+        """Return per-move acceptance statistics, keyed by move name.
+
+        Counts start from zero when the ensemble is constructed, including
+        when it resumes from a file.
+        """
         return self._dispatcher.acceptance_rates()
 
     def rejection_breakdown(self) -> dict[str, tuple[int, int]]:
@@ -619,6 +636,8 @@ class CustomWangLandauEnsemble(WangLandauEnsemble):  # type: ignore[misc]
         categories. The two counts together cover only in-window
         rejections; their sum may be less than ``MoveStats.rejected``
         because pre-window search-phase rejections are not classified.
+        Counts start from zero when the ensemble is constructed, including
+        when it resumes from a file.
         """
         return {
             move.name: (

@@ -7,10 +7,12 @@ and reset.
 
 from __future__ import annotations
 
+from collections import Counter
+
 import numpy as np
 import pytest
 
-from mchammer_moves import CustomWangLandauEnsemble, PairSwap
+from mchammer_moves import CustomWangLandauEnsemble, IndexSetSwap, PairSwap
 
 
 def test_wl_per_move_counts_match_trial_step_returns(small_ising_setup):
@@ -60,6 +62,44 @@ def test_wl_null_proposals_tracked_separately(small_ising_setup):
     assert stats.rejected == 0
     assert stats.null_proposed == n_trials
     assert stats.null_rate == 1.0
+
+
+def test_wl_every_trial_step_counts_the_current_bin(small_ising_setup):
+    """The histogram and entropy count one visit per trial step.
+
+    A step whose move proposes nothing leaves the walker where it is, which
+    is a visit to the current energy bin. Leaving such steps out would scale
+    the density of states by the fraction of non-null proposals at each
+    energy.
+    """
+    setup = small_ising_setup
+    ensemble = CustomWangLandauEnsemble(
+        structure=setup["structure"],
+        calculator=setup["calculator"],
+        energy_spacing=0.1,
+        moves=[
+            (PairSwap(sublattice_index=0), 1.0),
+            (
+                IndexSetSwap(
+                    index_sets=[[0, 1], [2, 3], [4, 5], [6, 7]],
+                    require_matching_composition=False,
+                ),
+                1.0,
+            ),
+        ],
+        random_seed=5,
+    )
+    visits: Counter[int] = Counter()
+    for _ in range(500):
+        ensemble._do_trial_step()
+        visits[ensemble._get_bin_index(ensemble._potential)] += 1
+
+    assert sum(s.null_proposed for s in ensemble.acceptance_rates().values()) > 0
+    assert len(visits) > 1
+    assert ensemble._histogram == visits
+    assert ensemble._entropy == {
+        k: n * ensemble.fill_factor for k, n in visits.items()
+    }
 
 
 def test_wl_weight_based_dispatch(small_ising_setup):
