@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `icet` 4.0 or later is required.
+
+### Removed
+
+- The `data_container` argument of `CustomCanonicalEnsemble` and
+  `CustomWangLandauEnsemble`, which `icet` 4.0 no longer accepts. Use
+  `dc_filename`.
+
 ## [0.6.1] - 2026-06-22
 
 ### Changed

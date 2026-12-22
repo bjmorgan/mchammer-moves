@@ -292,9 +292,8 @@ class CustomCanonicalEnsemble(CanonicalEnsemble):  # type: ignore[misc]
         selected with probability proportional to its weight.
     boltzmann_constant
         Boltzmann constant; default ``ase.units.kB``.
-    user_tag, random_seed, dc_filename, data_container,
-    data_container_write_period, ensemble_data_write_interval,
-    trajectory_write_interval
+    user_tag, random_seed, dc_filename, data_container_write_period,
+    ensemble_data_write_interval, trajectory_write_interval
         Forwarded to :class:`CanonicalEnsemble`.
 
     Notes
@@ -322,7 +321,6 @@ class CustomCanonicalEnsemble(CanonicalEnsemble):  # type: ignore[misc]
         boltzmann_constant: float = kB,
         random_seed: int | None = None,
         dc_filename: str | None = None,
-        data_container: str | None = None,
         data_container_write_period: float = 600,
         ensemble_data_write_interval: int | None = None,
         trajectory_write_interval: int | None = None,
@@ -337,7 +335,6 @@ class CustomCanonicalEnsemble(CanonicalEnsemble):  # type: ignore[misc]
             boltzmann_constant=boltzmann_constant,
             random_seed=random_seed,
             dc_filename=dc_filename,
-            data_container=data_container,
             data_container_write_period=data_container_write_period,
             ensemble_data_write_interval=ensemble_data_write_interval,
             trajectory_write_interval=trajectory_write_interval,
@@ -475,9 +472,8 @@ class CustomWangLandauEnsemble(WangLandauEnsemble):  # type: ignore[misc]
     user_tag
         Human-readable tag.
     dc_filename
-        Path for the data container file.
-    data_container
-        Existing data container to resume from.
+        Path for the data container file. If the file exists, the run
+        resumes from it.
     random_seed
         Seed for the Monte Carlo RNG.
     data_container_write_period
@@ -509,7 +505,6 @@ class CustomWangLandauEnsemble(WangLandauEnsemble):  # type: ignore[misc]
         window_search_penalty: float = 2.0,
         user_tag: str | None = None,
         dc_filename: str | None = None,
-        data_container: str | None = None,
         random_seed: int | None = None,
         data_container_write_period: float = 600,
         ensemble_data_write_interval: int | None = None,
@@ -535,7 +530,6 @@ class CustomWangLandauEnsemble(WangLandauEnsemble):  # type: ignore[misc]
             window_search_penalty=window_search_penalty,
             user_tag=user_tag,
             dc_filename=dc_filename,
-            data_container=data_container,
             random_seed=random_seed,
             data_container_write_period=data_container_write_period,
             ensemble_data_write_interval=ensemble_data_write_interval,
