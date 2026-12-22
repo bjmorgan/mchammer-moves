@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.7.0] - 2026-12-22
 
+### Added
+
+- Support for Python 3.15.
+
 ### Changed
 
 - `icet` 4.0 or later is required. Its calculator holds the current
