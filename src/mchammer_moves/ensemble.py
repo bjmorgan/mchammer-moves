@@ -574,6 +574,10 @@ class CustomWangLandauEnsemble(WangLandauEnsemble):  # type: ignore[misc]
         picks a move by weight, asks it for a proposal, evaluates the
         energy change, and applies the WL acceptance condition.
 
+        If the move returns ``None``, no energy evaluation is performed
+        and the step counts as a visit to the current energy bin, as for a
+        rejected proposal.
+
         Rejection classification (window vs WL) is gated on
         ``self._reached_energy_window``, read after
         ``_acceptance_condition`` returns so it reflects any transition
@@ -586,6 +590,7 @@ class CustomWangLandauEnsemble(WangLandauEnsemble):  # type: ignore[misc]
         proposal = move.propose(self.configuration, self._next_random_number)
         if proposal is None:
             self._dispatcher.record_null(move.name)
+            self._update_entropy(self._get_bin_index(self._potential))
             return 0
         sites, species = proposal
         potential_diff = self._get_property_change(sites, species)
