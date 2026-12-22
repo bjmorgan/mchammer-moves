@@ -282,7 +282,9 @@ class CustomCanonicalEnsemble(CanonicalEnsemble):  # type: ignore[misc]
         Atomic configuration; defines the initial occupation vector.
     calculator
         Energy calculator (typically a
-        :class:`ClusterExpansionCalculator`).
+        :class:`ClusterExpansionCalculator`). Each ensemble needs its own:
+        the calculator holds the current configuration, so ensembles that
+        share one get wrong energies.
     temperature
         Temperature :math:`T` in units consistent with
         ``boltzmann_constant``.
@@ -294,10 +296,16 @@ class CustomCanonicalEnsemble(CanonicalEnsemble):  # type: ignore[misc]
         Boltzmann constant; default ``ase.units.kB``.
     user_tag, random_seed, dc_filename, data_container_write_period,
     ensemble_data_write_interval, trajectory_write_interval
-        Forwarded to :class:`CanonicalEnsemble`.
+        Forwarded to :class:`CanonicalEnsemble`. If the ``dc_filename``
+        file exists, the run resumes from it and ``random_seed`` has no
+        effect.
 
     Notes
     -----
+    Neighbour constraints set with
+    ``ensemble.configuration.set_neighbor_sites_to_avoid`` are not applied
+    to custom moves.
+
     The ``sublattice_probabilities`` argument of ``CanonicalEnsemble`` is
     not exposed. Sublattice selection is the responsibility of each
     :class:`Move` (e.g., :class:`PairSwap` takes a ``sublattice_index``).
@@ -386,7 +394,11 @@ class CustomCanonicalEnsemble(CanonicalEnsemble):  # type: ignore[misc]
         return 0
 
     def acceptance_rates(self) -> dict[str, MoveStats]:
-        """Return per-move acceptance statistics, keyed by move name."""
+        """Return per-move acceptance statistics, keyed by move name.
+
+        Counts start from zero when the ensemble is constructed, including
+        when it resumes from a file.
+        """
         return self._dispatcher.acceptance_rates()
 
     def _get_ensemble_data(self) -> dict[str, float]:
@@ -451,7 +463,9 @@ class CustomWangLandauEnsemble(WangLandauEnsemble):  # type: ignore[misc]
         Atomic configuration; defines the initial occupation vector.
     calculator
         Energy calculator (typically a
-        :class:`ClusterExpansionCalculator`).
+        :class:`ClusterExpansionCalculator`). Each ensemble needs its own:
+        the calculator holds the current configuration, so ensembles that
+        share one get wrong energies.
     energy_spacing
         Bin size of the energy grid for the microcanonical entropy.
     moves
@@ -473,7 +487,7 @@ class CustomWangLandauEnsemble(WangLandauEnsemble):  # type: ignore[misc]
         Human-readable tag.
     dc_filename
         Path for the data container file. If the file exists, the run
-        resumes from it.
+        resumes from it and ``random_seed`` has no effect.
     random_seed
         Seed for the Monte Carlo RNG.
     data_container_write_period
@@ -608,7 +622,11 @@ class CustomWangLandauEnsemble(WangLandauEnsemble):  # type: ignore[misc]
         return 0
 
     def acceptance_rates(self) -> dict[str, MoveStats]:
-        """Return per-move acceptance statistics, keyed by move name."""
+        """Return per-move acceptance statistics, keyed by move name.
+
+        Counts start from zero when the ensemble is constructed, including
+        when it resumes from a file.
+        """
         return self._dispatcher.acceptance_rates()
 
     def rejection_breakdown(self) -> dict[str, tuple[int, int]]:
@@ -618,6 +636,8 @@ class CustomWangLandauEnsemble(WangLandauEnsemble):  # type: ignore[misc]
         categories. The two counts together cover only in-window
         rejections; their sum may be less than ``MoveStats.rejected``
         because pre-window search-phase rejections are not classified.
+        Counts start from zero when the ensemble is constructed, including
+        when it resumes from a file.
         """
         return {
             move.name: (

@@ -11,13 +11,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `icet` 4.0 or later is required.
+- `icet` 4.0 or later is required. Its calculator holds the current
+  configuration, so each ensemble needs its own calculator. Ensembles that
+  share one get wrong energies, without an error.
 
 ### Removed
 
 - The `data_container` argument of `CustomCanonicalEnsemble` and
   `CustomWangLandauEnsemble`, which `icet` 4.0 no longer accepts. Use
-  `dc_filename`.
+  `dc_filename`. If the file exists, `dc_filename` resumes the run from it
+  and ignores `random_seed`, whereas `data_container` started a new run and
+  overwrote the file.
+
+### Fixed
+
+- `CustomWangLandauEnsemble` counts a step whose move proposes nothing as a
+  visit to the current energy bin. Leaving these steps out shifted
+  `ln g(E)` by `ln(1 - p(E))`, where `p(E)` is the fraction of null proposals
+  at energy `E`. Densities of states from earlier versions are affected if
+  `p(E)` varies with energy, and can be corrected using the
+  `<move>_null_rate` columns. Canonical sampling is not affected.
 
 ## [0.6.1] - 2026-06-22
 
