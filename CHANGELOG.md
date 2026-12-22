@@ -33,8 +33,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   visit to the current energy bin. Leaving these steps out shifted
   `ln g(E)` by `ln(1 - p(E))`, where `p(E)` is the fraction of null proposals
   at energy `E`. Densities of states from earlier versions are affected if
-  `p(E)` varies with energy, and can be corrected using the
-  `<move>_null_rate` columns. Canonical sampling is not affected.
+  `p(E)` varies with energy. Correcting one needs `p(E)` resolved by energy.
+  The `<move>_null_rate` columns average over the energies visited in each
+  interval, so they estimate it only for runs in windows narrow enough that
+  `p(E)` is nearly constant across each one. Otherwise, rerun the simulation.
+  Canonical sampling is not affected.
 
 ## [0.6.1] - 2026-06-22
 
